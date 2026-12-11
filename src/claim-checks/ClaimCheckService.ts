@@ -67,6 +67,9 @@ export class ClaimCheckService {
         userIdentifier: params.user_identifier,
         userIdentifierType: params.user_identifier_type,
         claim_check_ids: params.claim_check_ids,
+        signature: params.signature,
+        signature_message: params.signature_message,
+        chain_id: params.chain_id,
       },
     });
     return response.data;
