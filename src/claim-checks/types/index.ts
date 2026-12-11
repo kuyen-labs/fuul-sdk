@@ -38,6 +38,25 @@ export interface CloseClaimChecksParams {
   user_identifier: string;
   user_identifier_type: UserIdentifierType;
   claim_check_ids: string[];
+  /**
+   * Wallet signature proving control of `user_identifier`. Required unless the
+   * request is authenticated with a service_role API key; otherwise the backend
+   * rejects the call. The signed message must equal `signature_message`.
+   */
+  signature?: string;
+  /**
+   * The exact message that was signed to produce `signature`. It must be, with
+   * `claim_check_ids` sorted ascending and joined by commas (so submit order
+   * does not matter):
+   * `I am closing my Fuul claim checks: <id1>,<id2>,...`
+   * The backend reconstructs this string and rejects any mismatch.
+   */
+  signature_message?: string;
+  /**
+   * EVM account chain id, used to verify signatures from smart-contract
+   * wallets (EIP-1271). Optional for EOA wallets and non-EVM chains.
+   */
+  chain_id?: number;
 }
 
 export type CloseClaimChecksResponse = ClaimResponse[];
