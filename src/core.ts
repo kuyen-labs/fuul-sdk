@@ -85,7 +85,15 @@ import {
   UserPointsMovementsResponse,
   VolumeLeaderboard,
 } from './types/api';
-import { AffiliateCodeParams, AffiliateLinkParams, EventArgs, FuulSettings, IdentifyUserParams, UpdateRebateRateParams } from './types/sdk';
+import {
+  AffiliateCodeParams,
+  AffiliateLinkParams,
+  EventArgs,
+  FuulSettings,
+  GetConnectWalletMessageParams,
+  IdentifyUserParams,
+  UpdateRebateRateParams,
+} from './types/sdk';
 import { GetUserReferrerParams, GetUserReferrerResponse } from './user/types';
 import { UserService } from './user/UserService';
 
@@ -201,16 +209,46 @@ export async function sendPageview(pageName?: string, projectIds?: string[]): Pr
 }
 
 /**
+ * Builds the message a wallet signs before `identifyUser`, in the format Fuul verifies: your own
+ * text, then the project id, this browser's tracking id and the time it was issued. Fuul rejects a
+ * signature over any other message for projects that enforce it, and one issued more than 10
+ * minutes earlier, so build it right before asking the wallet to sign.
+ * @param {GetConnectWalletMessageParams} params
+ * @param {string} params.projectId The project the user connects to — the one `identifyUser` sends the event to
+ * @param {string} params.preamble Optional text shown to the user above the Fuul lines; it must not contain a line starting with `Project:`, `Tracking ID:` or `Issued at:`
+ * @returns {string} The message to sign
+ * @example
+ * ```typescript
+ * const message = getConnectWalletMessage({ projectId: '<project-id>', preamble: 'Accept referral from Fuul' });
+ * // Accept referral from Fuul
+ * // Project: <project-id>
+ * // Tracking ID: <this browser's tracking id>
+ * // Issued at: 2026-12-14T12:00:00.000Z
+ * ```
+ */
+export function getConnectWalletMessage(params: GetConnectWalletMessageParams): string {
+  assertBrowserContext();
+
+  const lines = [`Project: ${params.projectId}`, `Tracking ID: ${getTrackingId()}`, `Issued at: ${new Date().toISOString()}`];
+
+  return [params.preamble, ...lines].filter(Boolean).join('\n');
+}
+
+/**
  * @param {IdentifyUserParams} IdentifyUserParams Identify user params
  * @see https://docs.fuul.xyz/for-devs/tracking-referrals-in-your-app#connect-wallet-event
  * @returns {Promise<void>}
  * @example
  * ```typescript
+ * // Build the message with getConnectWalletMessage, have the wallet sign it, and pass both
+ * const message = getConnectWalletMessage({ projectId: '<project-id>', preamble: 'Accept referral from Fuul' });
+ * const signature = await walletClient.signMessage({ account: '0x12345', message });
+ *
  * identifyUser({
  *   identifier: '0x12345',
  *   identifierType: UserIdentifierType.EvmAddress,
- *   signature: '0xaad9a0b62f87c15a248cb99ca926785b828b5',
- *   message: 'Accept referral from Fuul',
+ *   signature,
+ *   message,
  *   signaturePublicKey: '<public-key>' // optional
  * })
  *
@@ -219,12 +257,15 @@ export async function sendPageview(pageName?: string, projectIds?: string[]): Pr
  * identifyUser({
  *  identifier: '0x12345',
  *  identifierType: UserIdentifierType.EvmAddress,
- *  signature: '0xaad9a0b62f87c15a248cb99ca926785b828b5',
- *  message: 'Accept referral from Fuul',
+ *  signature,
+ *  message,
  *  signaturePublicKey: '<public-key>', // optional
  *  accountChainId: 8453,
  * })
  * ```
+ *
+ * A message names one project, so a signature sent with several `projectIds` is valid only for the
+ * project its message names.
  */
 export async function identifyUser(params: IdentifyUserParams, projectIds?: string[]): Promise<void> {
   assertInitialized();
@@ -1169,6 +1210,7 @@ export default {
   sendEvent,
   sendPageview,
   identifyUser,
+  getConnectWalletMessage,
   generateTrackingLink,
   getConversions,
   getIncentives,
