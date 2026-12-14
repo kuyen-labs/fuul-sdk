@@ -157,6 +157,28 @@ describe('SDK core', () => {
       expect(createdEvent.signature_message).toBeUndefined();
     });
 
+    it('signs a connect wallet message that carries the tracking id of the event it sends', () => {
+      const eventServiceMock = EventService as jest.MockedClass<typeof EventService>;
+
+      const message = Fuul.getConnectWalletMessage({ projectId: 'project-1', preamble: 'Accept referral from Fuul' });
+      Fuul.identifyUser({
+        identifier: '0x123',
+        identifierType: UserIdentifierType.EvmAddress,
+        signature: 'some-signature',
+        message,
+      });
+
+      const createdEvent = eventServiceMock.prototype.sendEvent.mock.calls[0][0];
+      const lines = message.split('\n');
+      expect(lines.slice(0, 3)).toStrictEqual([
+        'Accept referral from Fuul',
+        'Project: project-1',
+        `Tracking ID: ${createdEvent.metadata.tracking_id}`,
+      ]);
+      expect(Date.parse(lines[3].replace('Issued at: ', ''))).toBeLessThanOrEqual(Date.now());
+      expect(createdEvent.signature_message).toBe(message);
+    });
+
     it('with signature arguments should call sendEvent with correct arguments', () => {
       jest.spyOn(tracking, 'getTrackingId').mockReturnValue('some-tracking-id');
 

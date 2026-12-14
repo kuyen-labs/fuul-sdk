@@ -50,14 +50,22 @@ await Fuul.sendPageview();
 
 Projects must send this event every time users connect a wallet to their website.
 
+The wallet signs a message built with `getConnectWalletMessage`: your own text, then your project id, this browser's tracking id and the time it was issued. Fuul checks those lines, so a signature the wallet made for anything else cannot be replayed to claim the user. Build the message right before signing: it expires after 10 minutes.
+
 ```tsx
-import { Fuul } from ('@fuul/sdk');
+import { Fuul, UserIdentifierType } from '@fuul/sdk';
+
+const message = Fuul.getConnectWalletMessage({
+  projectId: "your-fuul-project-id",
+  preamble: "Accept referral from Fuul", // optional, shown to the user above the Fuul lines
+});
+const signature = await walletClient.signMessage({ account: address, message });
 
 await Fuul.identifyUser({
-  userIdentifier: "0xe06099DbbF626892397f9A74C7f42F16748292Db",
+  identifier: address,
   identifierType: UserIdentifierType.EvmAddress,
-  signature: "0xb823038d78e541470946e5125b74878c226a84f891671946f18fbe7e5995171731b92f569c3e83f1c9fb89c5351245494c5d2ce6273f74c853a2cace6073f09c1c",
-  message: "Connect wallet"
+  signature,
+  message,
 });
 ```
 

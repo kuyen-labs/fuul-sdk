@@ -16,6 +16,11 @@ export type IdentifyUserParams = {
   accountChainId?: number;
 };
 
+export type GetConnectWalletMessageParams = {
+  projectId: string;
+  preamble?: string;
+};
+
 export type EventArgs = {
   [key: string]: unknown;
 };
